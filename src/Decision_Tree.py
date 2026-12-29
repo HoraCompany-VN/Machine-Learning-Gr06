@@ -96,7 +96,36 @@ class DecisionTree:
         """Thử mọi feature và mọi threshold, bỏ cách chia có một bên rỗng.
         Ra: dict {"feature_idx", "threshold", "left", "right", "info_gain"}
         của cách chia tốt nhất; None nếu không chia được."""
-        pass
+        dataset = np.asarray(dataset)
+        y = dataset[:, -1]
+        best = None
+        best_gain = -np.inf
+
+        for feature_idx in range(n_features):
+            # Các giá trị khác nhau của feature, đã sắp xếp tăng dần
+            thresholds = np.unique(dataset[:, feature_idx])
+
+            for threshold in thresholds:
+                left, right = self.split(dataset, feature_idx, threshold)
+
+                # Bỏ cách chia có một bên rỗng
+                if len(left) == 0 or len(right) == 0:
+                    continue
+
+                gain = information_gain(y, left[:, -1], right[:, -1], self.criterion)
+
+                # Bằng nhau thì giữ cách chia tìm thấy trước
+                if gain > best_gain:
+                    best_gain = gain
+                    best = {
+                        "feature_idx": feature_idx,
+                        "threshold": float(threshold),
+                        "left": left,
+                        "right": right,
+                        "info_gain": float(gain),
+                    }
+
+        return best
 
     def build_tree(self, dataset, curr_depth=0):  # [Người 6] Hình 9.2
         # Tách tập dữ liệu thành X và y
