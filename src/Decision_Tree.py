@@ -26,12 +26,23 @@ class Node:  # [Người 1]
 
 def entropy(y):  # [Người 2] mục 3.3
     """Ra: float >= 0. Một lớp duy nhất -> 0; hai lớp 50/50 -> 1."""
-    pass
+    y = np.asarray(y)
+    if y.size == 0:
+        return 0.0
+    _, counts = np.unique(y, return_counts=True)
+    probs = counts / y.size
+    probs = probs[probs > 0]
+    return float(-np.sum(probs * np.log2(probs)))
 
 
 def gini(y):  # [Người 2] mục 3.4
     """Ra: float >= 0. Một lớp duy nhất -> 0; hai lớp 50/50 -> 0.5."""
-    pass
+    y = np.asarray(y)
+    if y.size == 0:
+        return 0.0
+    _, counts = np.unique(y, return_counts=True)
+    probs = counts / y.size
+    return float(1.0 - np.sum(probs ** 2))
 
 
 def information_gain(y, y_left, y_right, criterion="entropy"):  # [Người 3] mục 3.2-3.4
