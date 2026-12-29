@@ -108,30 +108,118 @@ class DecisionTree:
         """Thử mọi feature và mọi threshold, bỏ cách chia có một bên rỗng.
         Ra: dict {"feature_idx", "threshold", "left", "right", "info_gain"}
         của cách chia tốt nhất; None nếu không chia được."""
-        pass
+        dataset = np.asarray(dataset)
+        y = dataset[:, -1]
+        best = None
+        best_gain = -np.inf
+
+        for feature_idx in range(n_features):
+            # Các giá trị khác nhau của feature, đã sắp xếp tăng dần
+            thresholds = np.unique(dataset[:, feature_idx])
+
+            for threshold in thresholds:
+                left, right = self.split(dataset, feature_idx, threshold)
+
+                # Bỏ cách chia có một bên rỗng
+                if len(left) == 0 or len(right) == 0:
+                    continue
+
+                gain = information_gain(y, left[:, -1], right[:, -1], self.criterion)
+
+                # Bằng nhau thì giữ cách chia tìm thấy trước
+                if gain > best_gain:
+                    best_gain = gain
+                    best = {
+                        "feature_idx": feature_idx,
+                        "threshold": float(threshold),
+                        "left": left,
+                        "right": right,
+                        "info_gain": float(gain),
+                    }
+
+        return best
 
     def build_tree(self, dataset, curr_depth=0):  # [Người 6] Hình 9.2
-        """Đệ quy. Dừng khi should_stop() True, best_split() trả None,
-        hoặc info_gain <= 0.
-        Ra: Node (node lá có value; node trong có majority)."""
-        pass
+        # Tách tập dữ liệu thành X và y
+        X = dataset[:, :-1]
+        y = dataset[:, -1]
 
+        # Tìm nhãn xuất hiện nhiều nhất tại node hiện tại
+        majority = self.leaf_value(y)
+
+        # Kiểm tra điều kiện dừng
+        if self.should_stop(y, curr_depth):
+            return Node(value=majority, majority=majority)
+        # Tìm cách chia dữ liệu tốt nhất
+        best = self.best_split(dataset, X.shape[1])
+        # Nếu không tìm được cách chia hoặc information gain <= 0
+        if best is None or best["info_gain"] <= 0:
+             return Node(value=majority, majority=majority)
+
+         # Tạo node quyết định
+        node = Node(
+                feature_idx=best["feature_idx"],
+                threshold=best["threshold"],
+                info_gain=best["info_gain"],
+                majority=majority
+            )
+
+         # Đệ quy xây dựng cây con bên trái
+        node.left = self.build_tree(best["left"], curr_depth + 1)
+
+        # Đệ quy xây dựng cây con bên phải
+        node.right = self.build_tree(best["right"], curr_depth + 1)
+
+        return node
     def fit(self, X, y):  # [Người 6]
         """Ghép X, y thành dataset rồi gọi build_tree.
         Gán self.root. Ra: self."""
-        pass
+       
+        # Chuyển X và y thành mảng NumPy
+        X = np.asarray(X)
+        y = np.asarray(y).flatten()
+
+        # Tạo dataset, cột cuối cùng là nhãn
+        dataset = np.empty((X.shape[0], X.shape[1] + 1), dtype=object)
+        dataset[:, :-1] = X
+        dataset[:, -1] = y
+
+        # Xây dựng cây quyết định từ node gốc
+        self.root = self.build_tree(dataset)
+
+        return self
+
 
     def predict(self, X):  # [Người 7]
         """Gọi predict_class cho từng dòng. Ra: np.ndarray (n_samples,)."""
-        pass
+        X = np.asarray(X)
+        if X.ndim == 1:
+            X = X.reshape(1, -1)
+        if self.root is None:
+            raise ValueError("Cây chưa được huấn luyện. Hãy gọi fit() trước khi dự đoán.")
+        return np.array([self.predict_class(row, self.root) for row in X])
 
     def predict_class(self, row, node):  # [Người 7]
         """Đi từ node xuống lá. Ra: nhãn (value của lá)."""
-        pass
+        if node is None:
+            raise ValueError("Node không được là None.")
+        # Nếu là nút lá (có nhãn dự đoán value)
+        if node.value is not None:
+            return node.value
+
+        # Nếu là nút trong: so sánh giá trị thuộc tính với threshold
+        # Quy ước: <= threshold -> rẽ trái, ngược lại -> rẽ phải
+        if row[node.feature_idx] <= node.threshold:
+            return self.predict_class(row, node.left)
+        return self.predict_class(row, node.right)
 
     def accuracy(self, X, y):  # [Người 7]
         """Ra: float trong [0, 1] = tỉ lệ dự đoán đúng."""
-        pass
+        y = np.asarray(y)
+        if y.size == 0:
+            return 0.0
+        y_pred = self.predict(X)
+        return float(np.mean(y_pred == y))
 
     def print_tree(self, node=None, depth=0, indent="|   "):  # [Người 8]
         """node=None -> bắt đầu từ self.root. Ra: None, chỉ in, ví dụ:
