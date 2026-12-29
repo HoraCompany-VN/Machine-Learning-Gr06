@@ -55,12 +55,15 @@ class DecisionTree:
 
     def leaf_value(self, y):  # [Người 1] Hình 9.2
         """Ra: nhãn xuất hiện nhiều nhất trong y."""
-        pass
+        values, counts = np.unique(y, return_counts=True)
+        return values[np.argmax(counts)]
 
     def should_stop(self, y, curr_depth):  # [Người 1] mục 5
         """Ra: True nếu y chỉ có 1 lớp, HOẶC đạt max_depth,
         HOẶC len(y) < min_samples_split. Ngược lại False."""
-        pass
+        n_labels = len(np.unique(y))
+        reached_max_depth = (self.max_depth is not None) and (curr_depth >= self.max_depth)
+        return bool(n_labels <= 1 or reached_max_depth or len(y) < self.min_samples_split)
 
     def split(self, dataset, feature_idx, threshold):  # [Người 4]
         """Ra: (left, right), là 2 mảng cùng số cột với dataset.
