@@ -68,7 +68,18 @@ class DecisionTree:
     def split(self, dataset, feature_idx, threshold):  # [Người 4]
         """Ra: (left, right), là 2 mảng cùng số cột với dataset.
         left: các dòng <= threshold; right: các dòng > threshold."""
-        pass
+        dataset = np.asarray(dataset)
+        if dataset.ndim != 2:
+            raise ValueError("dataset phải là mảng 2 chiều (n_samples, n_features + 1).")
+
+        n_features = dataset.shape[1] - 1
+        if not (0 <= feature_idx < n_features):
+            raise IndexError(f"feature_idx={feature_idx} nằm ngoài phạm vi [0, {n_features - 1}].")
+
+        mask = dataset[:, feature_idx] <= threshold
+        left = dataset[mask]
+        right = dataset[~mask]
+        return left, right
 
     def best_split(self, dataset, n_features):  # [Người 5] mục 3.10
         """Thử mọi feature và mọi threshold, bỏ cách chia có một bên rỗng.
