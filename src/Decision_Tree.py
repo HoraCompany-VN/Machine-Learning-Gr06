@@ -1,0 +1,110 @@
+import numpy as np
+
+# QUY ƯỚC CHUNG (cả nhóm phải theo)
+#   dataset : np.ndarray (n_samples, n_features + 1), CỘT CUỐI là nhãn
+#   X       : np.ndarray (n_samples, n_features), toàn giá trị số
+#   y       : np.ndarray (n_samples,)
+#   Cây nhị phân: x[feature_idx] <= threshold -> trái, ngược lại -> phải
+
+
+class Node:  # [Người 1]
+    def __init__(self, feature_idx=None, threshold=None, left=None,
+                 right=None, info_gain=None, value=None, majority=None):
+        # Decision Node
+        self.feature_idx = feature_idx  # int
+        self.threshold = threshold      # float
+        self.left = left                # Node
+        self.right = right              # Node
+        self.info_gain = info_gain      # float
+        self.majority = majority        # nhãn đa số tại node (dùng để prune)
+        
+        # Leaf Node
+        self.value = value              # nhãn dự đoán, None nếu không phải lá
+
+
+# ---------- TIÊU CHÍ CHIA (mục 3 của paper) ----------
+
+def entropy(y):  # [Người 2] mục 3.3
+    """Ra: float >= 0. Một lớp duy nhất -> 0; hai lớp 50/50 -> 1."""
+    pass
+
+
+def gini(y):  # [Người 2] mục 3.4
+    """Ra: float >= 0. Một lớp duy nhất -> 0; hai lớp 50/50 -> 0.5."""
+    pass
+
+
+def information_gain(y, y_left, y_right, criterion="entropy"):  # [Người 3] mục 3.2-3.4
+    """criterion: "entropy" hoặc "gini".
+    Ra: float = độ tạp của cha - trung bình có trọng số độ tạp của 2 con."""
+    pass
+
+
+def gain_ratio(y, y_left, y_right):  # [Người 3] mục 3.8
+    """Ra: float = information_gain / entropy của phép chia
+    (tính theo tỉ lệ số mẫu trái/phải). Mẫu số = 0 -> trả 0.0."""
+    pass
+
+
+class DecisionTree:
+    def __init__(self, min_samples_split=2, max_depth=None, criterion="entropy"):  # [Người 1]
+        self.min_samples_split = min_samples_split
+        self.max_depth = max_depth      # None = không giới hạn
+        self.criterion = criterion
+        self.root = None
+
+    def leaf_value(self, y):  # [Người 1] Hình 9.2
+        """Ra: nhãn xuất hiện nhiều nhất trong y."""
+        pass
+
+    def should_stop(self, y, curr_depth):  # [Người 1] mục 5
+        """Ra: True nếu y chỉ có 1 lớp, HOẶC đạt max_depth,
+        HOẶC len(y) < min_samples_split. Ngược lại False."""
+        pass
+
+    def split(self, dataset, feature_idx, threshold):  # [Người 4]
+        """Ra: (left, right), là 2 mảng cùng số cột với dataset.
+        left: các dòng <= threshold; right: các dòng > threshold."""
+        pass
+
+    def best_split(self, dataset, n_features):  # [Người 5] mục 3.10
+        """Thử mọi feature và mọi threshold, bỏ cách chia có một bên rỗng.
+        Ra: dict {"feature_idx", "threshold", "left", "right", "info_gain"}
+        của cách chia tốt nhất; None nếu không chia được."""
+        pass
+
+    def build_tree(self, dataset, curr_depth=0):  # [Người 6] Hình 9.2
+        """Đệ quy. Dừng khi should_stop() True, best_split() trả None,
+        hoặc info_gain <= 0.
+        Ra: Node (node lá có value; node trong có majority)."""
+        pass
+
+    def fit(self, X, y):  # [Người 6]
+        """Ghép X, y thành dataset rồi gọi build_tree.
+        Gán self.root. Ra: self."""
+        pass
+
+    def predict(self, X):  # [Người 7]
+        """Gọi predict_class cho từng dòng. Ra: np.ndarray (n_samples,)."""
+        pass
+
+    def predict_class(self, row, node):  # [Người 7]
+        """Đi từ node xuống lá. Ra: nhãn (value của lá)."""
+        pass
+
+    def accuracy(self, X, y):  # [Người 7]
+        """Ra: float trong [0, 1] = tỉ lệ dự đoán đúng."""
+        pass
+
+    def print_tree(self, node=None, depth=0, indent="|   "):  # [Người 8]
+        """node=None -> bắt đầu từ self.root. Ra: None, chỉ in, ví dụ:
+        X0 <= 30.0 ? (gain=0.420)
+        |   X1 <= 0.5 ?
+        |   |   Leaf: 1
+        """
+        pass
+
+    def prune(self, node, val_dataset):  # [Người 8] mục 6.3 Reduced Error Pruning
+        """Duyệt từ dưới lên. Thay node bằng lá (value=majority) nếu accuracy
+        trên val_dataset không giảm. Ra: Node sau khi cắt."""
+        pass
