@@ -111,15 +111,34 @@ class DecisionTree:
 
     def predict(self, X):  # [Người 7]
         """Gọi predict_class cho từng dòng. Ra: np.ndarray (n_samples,)."""
-        pass
+        X = np.asarray(X)
+        if X.ndim == 1:
+            X = X.reshape(1, -1)
+        if self.root is None:
+            raise ValueError("Cây chưa được huấn luyện. Hãy gọi fit() trước khi dự đoán.")
+        return np.array([self.predict_class(row, self.root) for row in X])
 
     def predict_class(self, row, node):  # [Người 7]
         """Đi từ node xuống lá. Ra: nhãn (value của lá)."""
-        pass
+        if node is None:
+            raise ValueError("Node không được là None.")
+        # Nếu là nút lá (có nhãn dự đoán value)
+        if node.value is not None:
+            return node.value
+
+        # Nếu là nút trong: so sánh giá trị thuộc tính với threshold
+        # Quy ước: <= threshold -> rẽ trái, ngược lại -> rẽ phải
+        if row[node.feature_idx] <= node.threshold:
+            return self.predict_class(row, node.left)
+        return self.predict_class(row, node.right)
 
     def accuracy(self, X, y):  # [Người 7]
         """Ra: float trong [0, 1] = tỉ lệ dự đoán đúng."""
-        pass
+        y = np.asarray(y)
+        if y.size == 0:
+            return 0.0
+        y_pred = self.predict(X)
+        return float(np.mean(y_pred == y))
 
     def print_tree(self, node=None, depth=0, indent="|   "):  # [Người 8]
         """node=None -> bắt đầu từ self.root. Ra: None, chỉ in, ví dụ:
