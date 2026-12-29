@@ -99,15 +99,55 @@ class DecisionTree:
         pass
 
     def build_tree(self, dataset, curr_depth=0):  # [Người 6] Hình 9.2
-        """Đệ quy. Dừng khi should_stop() True, best_split() trả None,
-        hoặc info_gain <= 0.
-        Ra: Node (node lá có value; node trong có majority)."""
-        pass
+        # Tách tập dữ liệu thành X và y
+        X = dataset[:, :-1]
+        y = dataset[:, -1]
 
+        # Tìm nhãn xuất hiện nhiều nhất tại node hiện tại
+        majority = self.leaf_value(y)
+
+        # Kiểm tra điều kiện dừng
+        if self.should_stop(y, curr_depth):
+            return Node(value=majority, majority=majority)
+        # Tìm cách chia dữ liệu tốt nhất
+        best = self.best_split(dataset, X.shape[1])
+        # Nếu không tìm được cách chia hoặc information gain <= 0
+        if best is None or best["info_gain"] <= 0:
+             return Node(value=majority, majority=majority)
+
+         # Tạo node quyết định
+            node = Node(
+                feature_idx=best["feature_idx"],
+                threshold=best["threshold"],
+                info_gain=best["info_gain"],
+                majority=majority
+            )
+
+         # Đệ quy xây dựng cây con bên trái
+              node.left = self.build_tree(best["left"], curr_depth + 1)
+
+        # Đệ quy xây dựng cây con bên phải
+              node.right = self.build_tree(best["right"], curr_depth + 1)
+
+        return node
     def fit(self, X, y):  # [Người 6]
         """Ghép X, y thành dataset rồi gọi build_tree.
         Gán self.root. Ra: self."""
-        pass
+       
+        # Chuyển X và y thành mảng NumPy
+        X = np.asarray(X)
+        y = np.asarray(y).flatten()
+
+        # Tạo dataset, cột cuối cùng là nhãn
+        dataset = np.empty((X.shape[0], X.shape[1] + 1), dtype=object)
+        dataset[:, :-1] = X
+        dataset[:, -1] = y
+
+        # Xây dựng cây quyết định từ node gốc
+        self.root = self.build_tree(dataset)
+
+        return self
+
 
     def predict(self, X):  # [Người 7]
         """Gọi predict_class cho từng dòng. Ra: np.ndarray (n_samples,)."""
