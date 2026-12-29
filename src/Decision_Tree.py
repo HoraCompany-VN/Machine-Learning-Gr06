@@ -21,37 +21,60 @@ class Node:  # [Người 1]
         # Leaf Node
         self.value = value              # nhãn dự đoán, None nếu không phải lá
 
+    def is_leaf_node(self):
+        return self.value
 
-# ---------- TIÊU CHÍ CHIA (mục 3 của paper) ----------
-
-def entropy(y):  # [Người 2] mục 3.3
+def entropy(y : np.ndarray):  # [Người 2] mục 3.3
     """Ra: float >= 0. Một lớp duy nhất -> 0; hai lớp 50/50 -> 1."""
-    pass
+    # Đo lường độ hỗn tạp (impurity) howajc độ không chắc chắn của tập dữ liệu S với nhãn mục tiêu y
+    y = np.asarray(y)
+    if y.size == 0:
+        return 0.0
+    _, counts = np.unique(y, return_counts=True)
+    probs = counts / y.size
+    probs = probs[probs > 0]
+    return float(-np.sum(probs * np.log2(probs)))
 
 
 def gini(y):  # [Người 2] mục 3.4
     """Ra: float >= 0. Một lớp duy nhất -> 0; hai lớp 50/50 -> 0.5."""
-    pass
+    y = np.asarray(y)
+    if y.size == 0:
+        return 0.0
+    _, counts = np.unique(y, return_counts=True)
+    probs = counts / y.size
+    return float(1.0 - np.sum(probs ** 2))
 
 
-def information_gain(y, y_left, y_right, criterion="entropy"):  # [Người 3] mục 3.2-3.4
-    """criterion: "entropy" hoặc "gini".
-    Ra: float = độ tạp của cha - trung bình có trọng số độ tạp của 2 con."""
-    pass
+def information_gain(y, y_left, y_right):  # [Người 3] mục 3.2-3.4
+    # Đo lường thông tin thu được (Entropy ban đầu - Tổng entropy của các tập con sau khi chia theo thuộc tính)
+    parent_entropy = entropy(y)
+
+    if len(y_left)==0 or len(y_right)==0:
+        return 0
+    n = len(y)
+    n_l, n_r = len(y_left), len(y_right)
+    e_l, e_r = entropy(y[y_left]), entropy(y[y_right])
+    child_entropy = (n_l/n) * e_l + (n_r/n) * e_r
+    info_gain = parent_entropy - child_entropy
+    return info_gain
 
 
 def gain_ratio(y, y_left, y_right):  # [Người 3] mục 3.8
     """Ra: float = information_gain / entropy của phép chia
     (tính theo tỉ lệ số mẫu trái/phải). Mẫu số = 0 -> trả 0.0."""
-    pass
+    info_gain = information_gain(y, y_left, y_right)
+    E = entropy(y)
+    return info_gain / E
 
 
 class DecisionTree:
-    def __init__(self, min_samples_split=2, max_depth=None, criterion="entropy"):  # [Người 1]
+    def __init__(self, min_samples_split=2, max_depth=None, n_features=None,criterion="entropy"):  # [Người 1]
         self.min_samples_split = min_samples_split
         self.max_depth = max_depth      # None = không giới hạn
         self.criterion = criterion
-        self.root = None
+        self.n_features = n_features
+        self.root = None # Lưu trữ node gốc
 
     def leaf_value(self, y):  # [Người 1] Hình 9.2
         """Ra: nhãn xuất hiện nhiều nhất trong y."""
@@ -68,7 +91,18 @@ class DecisionTree:
     def split(self, dataset, feature_idx, threshold):  # [Người 4]
         """Ra: (left, right), là 2 mảng cùng số cột với dataset.
         left: các dòng <= threshold; right: các dòng > threshold."""
-        pass
+        dataset = np.asarray(dataset)
+        if dataset.ndim != 2:
+            raise ValueError("dataset phải là mảng 2 chiều (n_samples, n_features + 1).")
+
+        n_features = dataset.shape[1] - 1
+        if not (0 <= feature_idx < n_features):
+            raise IndexError(f"feature_idx={feature_idx} nằm ngoài phạm vi [0, {n_features - 1}].")
+
+        mask = dataset[:, feature_idx] <= threshold
+        left = dataset[mask]
+        right = dataset[~mask]
+        return left, right
 
     def best_split(self, dataset, n_features):  # [Người 5] mục 3.10
         """Thử mọi feature và mọi threshold, bỏ cách chia có một bên rỗng.
