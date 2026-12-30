@@ -1,0 +1,116 @@
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from bt import DecisionTree
+
+# 1. Đọc file CSV (đặt cùng thư mục với main.py)
+path = Path(__file__).parent / "loan_approval_dataset.csv"
+df = pd.read_csv(path, skipinitialspace=True)  # bỏ dấu cách sau dấu phẩy
+df.columns = df.columns.str.strip()
+
+# 2. Chuyển chữ thành số
+df["education"] = df["education"].str.strip().map({"Not Graduate": 0, "Graduate": 1})
+df["self_employed"] = df["self_employed"].str.strip().map({"No": 0, "Yes": 1})
+df["loan_status"] = df["loan_status"].str.strip().map({"Rejected": 0, "Approved": 1})
+
+# 3. Tách X, y (loan_id chỉ là số thứ tự nên bỏ)
+X = df.drop(columns=["loan_id", "loan_status"]).to_numpy()
+y = df["loan_status"].to_numpy()
+
+# 4. Chia 60% train, 20% validation (để cắt tỉa), 20% test
+idx = np.random.default_rng(42).permutation(len(y))
+a, b = int(0.6 * len(y)), int(0.8 * len(y))
+train, val, test = idx[:a], idx[a:b], idx[b:]
+
+# 5. Huấn luyện và đánh giá
+tree = DecisionTree(max_depth=5, criterion="entropy")  # hoặc "gini", "gain_ratio"
+tree.fit(X[train], y[train])
+print("Test accuracy trước khi cắt tỉa:", tree.accuracy(X[test], y[test]))
+
+# 6. Cắt tỉa bằng tập validation
+tree.root = tree.prune(tree.root, np.column_stack([X[val], y[val]]))
+print("Test accuracy sau khi cắt tỉa  :", tree.accuracy(X[test], y[test]))
+tree.print_tree()
+
+# 7. So sánh với Logistic Regression và Naive Bayes (cùng tập train và test)
+from sklearn.metrics import f1_score
+from sklearn.naive_bayes import GaussianNB
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+models = {
+    "Decision Tree": tree,
+    "Logistic Reg.": make_pipeline(StandardScaler(), LogisticRegression()),
+    "Naive Bayes": GaussianNB(),
+}
+
+print("\n=== So sánh trên tập test ===")
+print(f"{'Mô hình':<16}{'Accuracy':>10}{'F1':>10}")
+for name, model in models.items():
+    if model is not tree:
+        model.fit(X[train], y[train])
+    pred = model.predict(X[test]).astype(int)
+    print(f"{name:<16}{np.mean(pred == y[test]):>10.4f}{f1_score(y[test], pred):>10.4f}")
+
+# 8. Các tiêu chí so sánh chi tiết
+from time import perf_counter
+from sklearn.base import clone
+from sklearn.metrics import confusion_matrix, precision_score, recall_score, roc_auc_score
+
+names = df.drop(columns=["loan_id", "loan_status"]).columns
+print(f"\nTỉ lệ Approved: {y.mean():.1%} | Rejected: {1 - y.mean():.1%}")
+
+
+def leaf_proba(row, node, Xtr, ytr):
+    """Xác suất Approved = tỉ lệ mẫu train được duyệt tại lá."""
+    while not node.is_leaf_node():
+        go_left = Xtr[:, node.feature_idx] <= node.threshold
+        if row[node.feature_idx] <= node.threshold:
+            Xtr, ytr, node = Xtr[go_left], ytr[go_left], node.left
+        else:
+            Xtr, ytr, node = Xtr[~go_left], ytr[~go_left], node.right
+    return ytr.mean()
+
+
+print("\nLớp Rejected (hồ sơ bị từ chối):")
+for name, model in models.items():
+    pred = model.predict(X[test]).astype(int)
+    if model is tree:
+        score = [leaf_proba(r, tree.root, X[train], y[train]) for r in X[test]]
+    else:
+        score = model.predict_proba(X[test])[:, 1]
+    cm = confusion_matrix(y[test], pred, labels=[0, 1])
+    print(f"{name:<16}precision={precision_score(y[test], pred, pos_label=0):.4f} "
+          f"recall={recall_score(y[test], pred, pos_label=0):.4f} "
+          f"AUC={roc_auc_score(y[test], score):.4f} "
+          f"duyệt nhầm={cm[0, 1]} từ chối nhầm={cm[1, 0]}")
+
+# Độ ổn định: chia lại dữ liệu 5 lần
+acc = {name: [] for name in models}
+sec = {name: [] for name in models}
+for seed in range(5):
+    p = np.random.default_rng(seed).permutation(len(y))
+    tr, va, te = p[:a], p[a:b], p[b:]
+    for name, model in models.items():
+        start = perf_counter()
+        if model is tree:
+            m = DecisionTree(max_depth=5).fit(X[tr], y[tr])
+            m.root = m.prune(m.root, np.column_stack([X[va], y[va]]))
+        else:
+            m = clone(model).fit(X[tr], y[tr])
+        sec[name].append(perf_counter() - start)
+        acc[name].append(np.mean(m.predict(X[te]).astype(int) == y[te]))
+
+print("\n5 lần chia dữ liệu:")
+for name in models:
+    print(f"{name:<16}accuracy={np.mean(acc[name]):.4f} ± {np.std(acc[name]):.4f} "
+          f"thời gian train={np.mean(sec[name]):.3f}s")
+
+# Tính giải thích
+coef = models["Logistic Reg."][-1].coef_[0]
+print("\nHệ số Logistic Regression (dữ liệu đã chuẩn hóa):")
+for i in np.argsort(-np.abs(coef))[:4]:
+    print(f"  {names[i]:<26}{coef[i]:+.3f}")
