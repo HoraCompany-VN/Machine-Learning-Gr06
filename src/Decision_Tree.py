@@ -221,15 +221,101 @@ class DecisionTree:
         y_pred = self.predict(X)
         return float(np.mean(y_pred == y))
 
-    def print_tree(self, node=None, depth=0, indent="|   "):  # [Người 8]
-        """node=None -> bắt đầu từ self.root. Ra: None, chỉ in, ví dụ:
-        X0 <= 30.0 ? (gain=0.420)
-        |   X1 <= 0.5 ?
-        |   |   Leaf: 1
-        """
-        pass
+    def print_tree(self, node=None, depth=0, indent="|   ",
+                   feature_names=None, max_depth_print=4):
 
-    def prune(self, node, val_dataset):  # [Người 8] mục 6.3 Reduced Error Pruning
-        """Duyệt từ dưới lên. Thay node bằng lá (value=majority) nếu accuracy
-        trên val_dataset không giảm. Ra: Node sau khi cắt."""
-        pass
+        if node is None:
+            node = self.root
+
+        if node is None:
+            print("(Cây rỗng)")
+            return
+
+        prefix = indent * depth
+
+        if node.value is not None:
+            print(f"{prefix}Leaf: {node.value}")
+            return
+
+        if max_depth_print is not None and depth >= max_depth_print:
+            print(
+                f"{prefix}... (dừng in tại depth={depth}, "
+                f"majority={node.majority})"
+            )
+            return
+
+        if feature_names is not None and node.feature_idx < len(feature_names):
+            feat_name = feature_names[node.feature_idx]
+        else:
+            feat_name = f"X{node.feature_idx}"
+
+        gain_str = (
+            f" (gain={node.info_gain:.4f})"
+            if node.info_gain is not None else ""
+        )
+
+        print(f"{prefix}{feat_name} <= {node.threshold:.4f} ?{gain_str}")
+
+        self.print_tree(
+            node.left, depth + 1, indent,
+            feature_names, max_depth_print
+        )
+
+        self.print_tree(
+            node.right, depth + 1, indent,
+            feature_names, max_depth_print
+        )
+
+    def prune(self, node, val_dataset):
+        """
+        Reduced Error Pruning:
+        Duyệt cây từ dưới lên.
+        Thay node bằng node lá mang nhãn majority
+        nếu độ chính xác trên tập validation không giảm.
+        """
+
+        if node is None or node.value is not None:
+            return node
+
+        node.left = self.prune(node.left, val_dataset)
+        node.right = self.prune(node.right, val_dataset)
+
+        val_dataset = np.asarray(val_dataset, dtype=object)
+
+        if val_dataset.size == 0:
+            return node
+
+        X_val = val_dataset[:, :-1]
+        y_val = val_dataset[:, -1]
+
+        y_pred_before = np.array([
+            self.predict_class(row, self.root)
+            for row in X_val
+        ])
+
+        acc_before = np.mean(y_pred_before == y_val)
+
+        old_value = node.value
+        old_left = node.left
+        old_right = node.right
+
+        node.value = node.majority
+        node.left = None
+        node.right = None
+
+        y_pred_after = np.array([
+            self.predict_class(row, self.root)
+            for row in X_val
+        ])
+
+        acc_after = np.mean(y_pred_after == y_val)
+
+        if acc_after >= acc_before:
+            return node
+
+        node.value = old_value
+        node.left = old_left
+        node.right = old_right
+
+        return node
+
