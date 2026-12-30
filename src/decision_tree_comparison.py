@@ -14,9 +14,10 @@ from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     confusion_matrix, classification_report,
 )
+import Decision_Tree
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_PATH = BASE_DIR / "loan_approval_cleaned.csv"
+DATA_PATH = "H:\\HK1_2026-2027\\ML\\Lab\\data\\processed\\loan_approval_cleaned.csv"
 RANDOM_STATE = 42
 TEST_SIZE = 0.20
 MAX_DEPTH = 6
@@ -24,9 +25,9 @@ MIN_SAMPLES_SPLIT = 2
 MIN_SAMPLES_LEAF = 5
 MIN_IMPURITY_DECREASE = 1e-12
 
-
+"""
 def gini(y: np.ndarray) -> float:
-    """Gini impurity of a class-label array."""
+    #Gini impurity of a class-label array.
     if len(y) == 0:
         return 0.0
     _, counts = np.unique(y, return_counts=True)
@@ -49,7 +50,7 @@ class Node:
 
 
 class DecisionTreeScratch:
-    """Binary CART-style decision tree using exhaustive Gini threshold search."""
+    #Binary CART-style decision tree using exhaustive Gini threshold search.
     def __init__(self, max_depth=6, min_samples_split=2,
                  min_samples_leaf=5, min_impurity_decrease=1e-12):
         self.max_depth = max_depth
@@ -150,7 +151,7 @@ class DecisionTreeScratch:
     def predict(self, X):
         X = np.asarray(X, dtype=float)
         return np.array([self._predict_one(row) for row in X], dtype=int)
-
+"""
 
 def evaluate(name, y_true, y_pred, fit_seconds, predict_seconds, depth, nodes):
     return {
@@ -164,7 +165,6 @@ def evaluate(name, y_true, y_pred, fit_seconds, predict_seconds, depth, nodes):
         "Tree depth": depth,
         "Node count": nodes,
     }
-
 
 def main():
     if not DATA_PATH.exists():
@@ -188,7 +188,7 @@ def main():
         X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y
     )
 
-    scratch = DecisionTreeScratch(
+    scratch = Decision_Tree.DecisionTree(
         max_depth=MAX_DEPTH,
         min_samples_split=MIN_SAMPLES_SPLIT,
         min_samples_leaf=MIN_SAMPLES_LEAF,
